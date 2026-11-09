@@ -21,7 +21,46 @@ from aegentra import (
     RuntimeUsageError,
     Unresolved,
 )
+from aegentra.models import decode_arguments, encode_arguments
 from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+@pytest.mark.parametrize("kind", ["list", "mapping", "deep"])
+async def test_nonencodable_argument_graphs_fail_before_validation_or_reservation(
+    tmp_path: Path, operation: Operation, ledger: RefundLedger, kind: str
+) -> None:
+    if kind == "list":
+        value = []
+        value.append(value)
+        expected = "Circular"
+    elif kind == "mapping":
+        value = {}
+        value["self"] = value
+        expected = "Circular"
+    else:
+        value = []
+        for _ in range(1200):
+            value = [value]
+        expected = "nesting"
+
+    class NoAdapterCalls(RefundTool):
+        def validate(self, candidate: Operation) -> None:
+            raise AssertionError("Invalid argument graphs must fail before adapter validation.")
+
+    with Runtime(tmp_path / "agent.sqlite3") as runtime:
+        with pytest.raises(TypeError, match=expected):
+            await runtime.perform(
+                replace(operation, arguments={"nested": value}), tool=NoAdapterCalls(ledger)
+            )
+        assert runtime.find_unresolved(operation.scope) is None
+    assert ledger.refunds() == ()
+
+
+def test_shared_argument_containers_are_not_confused_with_cycles() -> None:
+    shared = {"items": [1, 2]}
+    restored = decode_arguments(encode_arguments({"left": shared, "right": shared}))
+    assert restored == {"left": {"items": [1, 2]}, "right": {"items": [1, 2]}}
+    assert restored["left"] is not restored["right"]
 
 
 async def test_confirmation_is_replayed_without_another_write(

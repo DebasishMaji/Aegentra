@@ -12,26 +12,39 @@ from typing import TypeAlias
 JSONValue: TypeAlias = None | bool | int | str | list["JSONValue"] | dict[str, "JSONValue"]
 
 
-def _json_value(value: object) -> JSONValue:
+def _json_value(value: object, active: set[int] | None = None) -> JSONValue:
     if value is None or isinstance(value, (bool, str, int)):
         return value
-    if isinstance(value, list):
-        return [_json_value(item) for item in value]
-    if isinstance(value, Mapping):
+    if not isinstance(value, (list, Mapping)):
+        raise TypeError(
+            f"Unsupported argument type: {type(value).__name__}. Use exact JSON values."
+        )
+    active = set() if active is None else active
+    identity = id(value)
+    if identity in active:
+        raise TypeError("Circular argument containers are not supported.")
+    active.add(identity)
+    try:
+        if isinstance(value, list):
+            return [_json_value(item, active) for item in value]
         result: dict[str, JSONValue] = {}
         for key, item in value.items():
             if not isinstance(key, str):
                 raise TypeError("Argument keys must be strings.")
-            result[key] = _json_value(item)
+            result[key] = _json_value(item, active)
         return result
-    raise TypeError(f"Unsupported argument type: {type(value).__name__}. Use exact JSON values.")
+    finally:
+        active.remove(identity)
 
 
 def encode_arguments(arguments: Mapping[str, JSONValue]) -> str:
     """Snapshot JSON arguments without floating-point or stringification fallbacks."""
-    return json.dumps(
-        _json_value(arguments), sort_keys=True, separators=(",", ":"), ensure_ascii=True
-    )
+    try:
+        return json.dumps(
+            _json_value(arguments), sort_keys=True, separators=(",", ":"), ensure_ascii=True
+        )
+    except RecursionError as exc:
+        raise TypeError("Argument nesting exceeds JSON encoding limits.") from exc
 
 
 def decode_arguments(payload: str) -> dict[str, JSONValue]:
