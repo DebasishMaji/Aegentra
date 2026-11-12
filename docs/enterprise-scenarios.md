@@ -52,3 +52,54 @@ An application with many tenants may partition workers by journal, but this
 version does not coordinate active owners across hosts. A local advisory lock
 is not a distributed lease or a failover protocol.
 
+## 2. A changed approval cannot amend an in-flight intent
+
+The finance team approves EUR 50. The provider applies it, but the worker sees
+no acknowledgment. A revised amount or approval is a new application decision,
+not a way to rewrite the reserved operation.
+
+```python
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import ConfirmedApplied, EffectScope, IntentConflict, Operation, Runtime, Unresolved
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def run(root):
+    ledger = RefundLedger(root / "provider.db")
+    approved = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "finance-approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+    tool = RefundTool(ledger, Scenario.LOST_ACKNOWLEDGMENT)
+    with Runtime(root / "journal.db") as runtime:
+        assert isinstance(await runtime.perform(approved, tool=tool), Unresolved)
+        history = runtime.events(approved.key)
+        for amended in (
+            replace(approved, arguments={"amount_minor": 7000, "currency": "EUR"}),
+            replace(approved, approval_ref="amended-approval"),
+        ):
+            try:
+                await runtime.perform(amended, tool=tool)
+            except IntentConflict:
+                pass
+            else:
+                raise AssertionError("An in-flight intent was silently amended.")
+        assert runtime.events(approved.key) == history
+        assert isinstance(await runtime.reconcile(approved.key, tool=tool), ConfirmedApplied)
+    assert len(ledger.refunds()) == 1
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+Reconciliation establishes what happened to the **old** approval. It does not
+authorize another payment under the amendment. Approval revocation cannot undo
+an already committed provider effect.
+
