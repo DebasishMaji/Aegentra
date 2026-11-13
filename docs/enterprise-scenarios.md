@@ -103,3 +103,56 @@ Reconciliation establishes what happened to the **old** approval. It does not
 authorize another payment under the amendment. Approval revocation cannot undo
 an already committed provider effect.
 
+## 3. Isolate obligations without freezing unrelated accounts
+
+Invoice numbers can collide across tenants and provider accounts. An unresolved
+European payment must block an alternate route to that same effect, without
+globally stopping unrelated accounts.
+
+```python
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import BlockedByUnresolvedEffect, ConfirmedApplied, EffectScope, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def run(root):
+    ledger = RefundLedger(root / "provider.db")
+    original = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+    with Runtime(root / "journal.db") as runtime:
+        await runtime.perform(original, tool=RefundTool(ledger, Scenario.LOST_ACKNOWLEDGMENT))
+        blocked = await runtime.perform(
+            replace(original, operation_id="planner-new-id"),
+            tool=RefundTool(ledger, name="refund_order"),
+        )
+        assert isinstance(blocked, BlockedByUnresolvedEffect)
+        for scope in (
+            replace(original.scope, account="payments-us"),
+            replace(original.scope, tenant="other-company"),
+        ):
+            result = await runtime.perform(replace(original, scope=scope), tool=RefundTool(ledger))
+            assert isinstance(result, ConfirmedApplied)
+    assert {(item.key.tenant, item.key.account) for item in ledger.refunds()} == {
+        ("acme", "payments-eu"),
+        ("acme", "payments-us"),
+        ("other-company", "payments-eu"),
+    }
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+These are trusted business namespaces, not access-control checks. Selecting a
+different tenant/account to evade a blocker is an application isolation failure.
+The [scope-design contribution](https://github.com/DebasishMaji/Aegentra/issues/10)
+tracks the separate problem of choosing resource/effect granularity.
+
