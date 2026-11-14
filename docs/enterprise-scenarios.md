@@ -156,3 +156,30 @@ different tenant/account to evade a blocker is an application isolation failure.
 The [scope-design contribution](https://github.com/DebasishMaji/Aegentra/issues/10)
 tracks the separate problem of choosing resource/effect granularity.
 
+## 4. Deploy a new worker without acquiring new dispatch authority
+
+Run the process-level handoff:
+
+```sh
+uv run python examples/deployment_handoff.py
+```
+
+The parent persists a lost acknowledgment. A separately spawned worker is
+refused while that parent owns the journal. After the owner closes, a fresh
+process opens the **same** journal with `require_existing=True` and confirms the
+provider's existing effect. The independently read provider count remains one.
+The child has a bounded lifetime and never inherits an open runtime connection.
+
+| Deployment condition | Correct action |
+|---|---|
+| Previous owner is still live | Keep ownership refusal; do not remove its lock file. |
+| Owner exited; original journal is present | Reopen that journal and reconcile the original operation. |
+| New adapter name/contract differs | Retain a compatible original adapter or stop; `AdapterMismatch` is not a request to submit again. |
+| Journal mount is absent | Fail startup; a graph checkpoint alone is not the obligation ledger. |
+| Only an inspection archive is available | Audit and investigate; it cannot be promoted to dispatch authority. |
+
+Schema upgrades and provider-contract upgrades are separate. Updating the
+journal layout does not rewrite the pinned adapter contract or establish that a
+new endpoint observes the same request. See [storage operations](operations.md)
+before planning version rollback.
+
