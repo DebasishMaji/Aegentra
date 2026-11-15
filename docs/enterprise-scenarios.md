@@ -183,3 +183,59 @@ journal layout does not rewrite the pinned adapter contract or establish that a
 new endpoint observes the same request. See [storage operations](operations.md)
 before planning version rollback.
 
+## 5. Cancel a task without interpreting cancellation as non-execution
+
+During shutdown, a provider may already have committed while its coroutine is
+still waiting to return. Cancel and await the active task before closing the
+runtime; preserve the unknown reservation for the next owner.
+
+```python
+import asyncio
+from contextlib import suppress
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import ConfirmedApplied, EffectScope, Knowledge, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool
+
+
+async def run(root):
+    entered = asyncio.Event()
+    ledger = RefundLedger(root / "provider.db")
+    operation = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+
+    class SlowAcknowledgment(RefundTool):
+        async def execute(self, record):
+            await super().execute(record)
+            entered.set()
+            await asyncio.Event().wait()
+            raise AssertionError("The controller should cancel this wait.")
+
+    path = root / "journal.db"
+    with Runtime(path) as runtime:
+        task = asyncio.create_task(runtime.perform(operation, tool=SlowAcknowledgment(ledger)))
+        try:
+            await asyncio.wait_for(entered.wait(), timeout=5)
+        finally:
+            task.cancel()
+            with suppress(asyncio.CancelledError):
+                await task
+        assert runtime.inspect(operation.key).knowledge is Knowledge.UNKNOWN
+    with Runtime(path, require_existing=True) as replacement:
+        result = await replacement.reconcile(operation.key, tool=RefundTool(ledger))
+        assert isinstance(result, ConfirmedApplied)
+    assert len(ledger.refunds()) == 1
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+This is ordered cooperative shutdown, not a way to cancel the remote payment.
+Abrupt process-exit coverage is a separate part of the test suite.
+
