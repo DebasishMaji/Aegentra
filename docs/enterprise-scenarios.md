@@ -239,3 +239,56 @@ with TemporaryDirectory() as directory:
 This is ordered cooperative shutdown, not a way to cancel the remote payment.
 Abrupt process-exit coverage is a separate part of the test suite.
 
+## 6. Budget evidence gathering at the correct layer
+
+A support escalation may allow two observations before handing the case to an
+operator. That allowance counts started `observe` calls, not every HTTP request
+an adapter might make internally.
+
+```python
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import EffectScope, Observation, Operation, RecoveryBudget, Runtime, Unresolved
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def run(root):
+    reads = []
+    ledger = RefundLedger(root / "provider.db")
+    operation = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+
+    class TwoReadsPerObservation(RefundTool):
+        async def observe(self, record):
+            for endpoint in ("request-status", "ledger-status"):
+                self.ledger.observe(record)
+                reads.append(endpoint)
+            return Observation.unknown(record, reason="Application policy requires more evidence.")
+
+    tool = TwoReadsPerObservation(ledger, Scenario.LOST_ACKNOWLEDGMENT)
+    with Runtime(root / "journal.db") as runtime:
+        await runtime.perform(operation, tool=tool)
+        result = await runtime.recover(
+            operation.key, tool=tool, budget=RecoveryBudget(max_observations=2)
+        )
+        assert isinstance(result, Unresolved)
+        assert len(reads) == 4
+        assert runtime.events(operation.key)[-1].kind == "recovery_exhausted"
+    assert len(ledger.refunds()) == 1
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+The two named reads model an adapter's internal endpoints; they are local
+provider queries here. Transport timeouts, rate limits, retries of **read-only**
+requests, and request accounting remain adapter-owned. Deadlines are cooperative,
+not preemption of a blocked system call. Escalation does not free the scope.
+
