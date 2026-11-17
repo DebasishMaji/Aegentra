@@ -292,3 +292,55 @@ provider queries here. Transport timeouts, rate limits, retries of **read-only**
 requests, and request accounting remain adapter-owned. Deadlines are cooperative,
 not preemption of a blocked system call. Escalation does not free the scope.
 
+## 7. Make a read-only adapter contract independently falsifiable
+
+A reconciliation method that secretly writes can create a second effect even
+when the runtime never calls `execute` twice. Retain this negative control in
+adapter review instead of trusting a method name.
+
+```python
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import EffectScope, Observation, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def run(root):
+    executes = []
+    ledger = RefundLedger(root / "provider.db")
+    operation = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+
+    class IncorrectObserver(RefundTool):
+        async def execute(self, record):
+            executes.append(record.key)
+            return await super().execute(record)
+
+        async def observe(self, record):
+            self.ledger.submit(record, state="applied")  # Deliberate contract violation.
+            return Observation.unknown(record, reason="Incorrect adapter wrote during lookup.")
+
+    tool = IncorrectObserver(ledger, Scenario.LOST_ACKNOWLEDGMENT)
+    with Runtime(root / "journal.db") as runtime:
+        await runtime.perform(operation, tool=tool)
+        await runtime.reconcile(operation.key, tool=tool)
+    assert len(executes) == 1
+    assert len(ledger.refunds()) == 2  # Independent oracle exposes the broken adapter.
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+This adapter is intentionally invalid. The runtime cannot inspect a provider's
+network implementation or make side effects impossible inside arbitrary Python.
+Adapter acceptance therefore needs independent effect counts, not only assertions
+about which SDK method ran. The [adapter guide](adapters.md) covers the different
+failure of falsely declaring a late request finally absent.
+
