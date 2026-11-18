@@ -344,3 +344,61 @@ Adapter acceptance therefore needs independent effect counts, not only assertion
 about which SDK method ran. The [adapter guide](adapters.md) covers the different
 failure of falsely declaring a late request finally absent.
 
+## 8. Separate operational telemetry from incident evidence
+
+Default payload omission is not anonymization. Tenant/resource identifiers,
+approval references, and adapter reasons can contain sensitive data. Use a
+small application-owned telemetry allowlist; keep detailed evidence in a
+separately access-controlled incident path.
+
+```python
+import asyncio
+import json
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import EffectScope, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def run(root):
+    sensitive = "synthetic-internal-case-identifier"
+    ledger = RefundLedger(root / "provider.db")
+    operation = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+
+    class DetailedAdapter(RefundTool):
+        async def execute(self, record):
+            observation = await super().execute(record)
+            return replace(observation, reason=sensitive)
+
+    with Runtime(root / "journal.db") as runtime:
+        result = await runtime.perform(
+            operation, tool=DetailedAdapter(ledger, Scenario.LOST_ACKNOWLEDGMENT)
+        )
+        record = runtime.inspect(operation.key)
+        safe_event = {
+            "component": "payment-obligation",
+            "knowledge": record.knowledge.value,
+            "phase": record.phase.value,
+        }
+        assert sensitive in repr(result)
+        assert sensitive not in json.dumps(safe_event)
+        assert set(safe_event) == {"component", "knowledge", "phase"}
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+This intentionally omits per-customer correlation. Add an application-controlled
+correlation identifier only after assessing its disclosure/cardinality risk.
+Never forward arbitrary exception strings or traces to public dashboards.
+The [unresolved-age report proposal](https://github.com/DebasishMaji/Aegentra/issues/12)
+is separate tooling work, not an existing monitoring service.
+
