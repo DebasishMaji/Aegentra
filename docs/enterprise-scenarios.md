@@ -402,3 +402,50 @@ Never forward arbitrary exception strings or traces to public dashboards.
 The [unresolved-age report proposal](https://github.com/DebasishMaji/Aegentra/issues/12)
 is separate tooling work, not an existing monitoring service.
 
+## 9. A confirmed refund does not commit the rest of the workflow
+
+After payment confirmation, the application may still need a customer message,
+an accounting entry, or a case update. Retrying that workflow stage must not
+reinterpret the already-confirmed payment as a new authorized refund.
+
+```python
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import ConfirmedApplied, EffectScope, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool
+
+
+async def run(root):
+    ledger = RefundLedger(root / "provider.db")
+    operation = Operation(
+        "credit-42",
+        EffectScope("acme", "payments-eu", "invoice-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "EUR"},
+    )
+    with Runtime(root / "journal.db") as runtime:
+        confirmed = await runtime.perform(operation, tool=RefundTool(ledger))
+        assert isinstance(confirmed, ConfirmedApplied)
+        try:
+            raise ConnectionError("Simulated CRM outage after payment confirmation.")
+        except ConnectionError:
+            replayed = await runtime.perform(operation, tool=RefundTool(ledger))
+        assert replayed == confirmed
+    assert len(ledger.refunds()) == 1
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(run(Path(directory)))
+```
+
+The exception represents the separate CRM stage, not a swallowed provider error.
+No CRM connector is included. Each independently authorized external effect
+needs its own application identity and adapter; there is no cross-provider
+transaction or automatic compensation.
+
+An applied receipt describes a historical effect. A later dispute, reversal,
+or account-balance change does not make that historical dispatch never happen.
+Do not overwrite a settled operation to represent a new business event.
+
