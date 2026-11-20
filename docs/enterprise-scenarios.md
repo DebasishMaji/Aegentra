@@ -449,3 +449,57 @@ An applied receipt describes a historical effect. A later dispute, reversal,
 or account-balance change does not make that historical dispatch never happen.
 Do not overwrite a settled operation to represent a new business event.
 
+## 10. Authenticate an archive transfer without granting restore authority
+
+The SDK's SHA-256 receipt detects a content mismatch; it does not authenticate
+who supplied the receipt. An application can place an archive digest and purpose
+inside an authenticated envelope before transferring evidence.
+
+```python
+import hashlib
+import hmac
+import json
+import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import Inspection, Runtime, snapshot_database
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    live, archive = root / "journal.db", root / "incident.db"
+    with Runtime(live):
+        pass
+    snapshot_database(live, archive)
+    key = os.urandom(32)  # Test-only; production key distribution is application-owned.
+    envelope = json.dumps(
+        {
+            "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
+            "purpose": "inspection-only",
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode()
+    tag = hmac.digest(key, envelope, "sha256")
+    received_bytes, received_tag = envelope, tag
+    if not hmac.compare_digest(received_tag, hmac.digest(key, received_bytes, "sha256")):
+        raise ValueError("Untrusted evidence envelope.")
+    verified = json.loads(received_bytes)
+    assert verified["purpose"] == "inspection-only"
+    assert verified["sha256"] == hashlib.sha256(archive.read_bytes()).hexdigest()
+    assert not hmac.compare_digest(tag, hmac.digest(key, envelope + b" ", "sha256"))
+    with Inspection(archive) as evidence:
+        assert evidence.status()["healthy"]
+```
+
+The archive is closed while its bytes are read. Never use raw file-descriptor
+reads of an existing live main database in a process with SQLite connections;
+doing so can release process-wide SQLite locks.
+
+This is a shared-secret authentication example, not a digital signature,
+encryption system, key-management service, or new SDK format. Both parties must
+protect and authenticate the key through a separate channel. Authentication
+does not establish provider truth, archive freshness, or completeness of an
+incident history. It also never changes the archive's inspection-only status.
+Use the [transfer receipt recipe](recipes.md) and [incident runbook](operations.md)
+for the SDK's own integrity and evidence-preservation contracts.
