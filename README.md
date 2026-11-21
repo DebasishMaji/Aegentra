@@ -25,6 +25,7 @@ Python 3.11+ | Standard-library core | Optional LangGraph integration | macOS an
 [Run the demo](#watch-the-failure-happen) |
 [LangGraph integration](docs/langgraph.md) |
 [Use the API](#put-a-boundary-around-a-write) |
+[Enterprise workflows](docs/enterprise-scenarios.md) |
 [Evaluate the fit](#when-is-this-worth-integrating) |
 [Read the contracts](#design-and-research) |
 [Roadmap](ROADMAP.md) |
@@ -285,6 +286,31 @@ versions. They are not safe rollback/failover state. See the
 [embedded-worker runbook](docs/operations.md) for publication failures, monitoring,
 and fail-stop recovery. This remains a research alpha, not a production endorsement.
 
+## Follow an approval-controlled billing workflow
+
+The [enterprise scenario guide](docs/enterprise-scenarios.md) follows an approved
+invoice refund across finance authorization, a workflow checkpoint, a controlled
+worker, and separate provider state.
+
+| What changes mid-workflow | What the walkthrough demonstrates |
+|---|---|
+| An approval or amount is amended after a lost acknowledgment | The reserved intent cannot be rewritten; the original effect is investigated. |
+| A planner changes tools while other accounts keep working | The unresolved scope blocks that effect without globally stopping unrelated obligations. |
+| A deployment overlaps the old worker or shutdown interrupts a response | Ownership refusal, ordered cancellation, and original-key reconciliation preserve the boundary. |
+| Recovery reaches its allowance or a later CRM step fails | Uncertainty stays protected; a confirmed historical refund is not dispatched again. |
+| An incident archive moves between teams | Integrity, application-owned authentication, and inspection-only authority remain separate. |
+
+Run the [spawn-based deployment handoff](examples/deployment_handoff.py):
+
+```sh
+uv run python examples/deployment_handoff.py
+```
+
+The replacement process confirms the existing refund, and the independent
+provider count remains one. Each guide block is executable in disposable state;
+the architecture tables identify application-owned authorization, transport,
+and cross-system transaction boundaries.
+
 ## When is this worth integrating?
 
 Consider it when an agent can replan a consequential write, the application can
@@ -334,6 +360,7 @@ novelty is claimed.
 |---|---|
 | [LangGraph integration](docs/langgraph.md) | Bound operations, JSON outcomes, graph execution, and ownership constraints. |
 | [Execution semantics](docs/semantics.md) | Dispatch reservations, crash boundaries, scope ownership, and schema upgrades. |
+| [Enterprise scenarios](docs/enterprise-scenarios.md) | Approval-controlled billing, account isolation, process handoff, shutdown, adapter counterexamples, and incident transfer. |
 | [Recovery](docs/recovery.md) | Observation budgets, deadlines, and unresolved outcomes. |
 | [Adapter authoring](docs/adapters.md) | Observation decision table, endpoint assumptions, and an independently counted sandbox walkthrough. |
 | [Inspection](docs/inspection.md) | Read-only snapshots, event fields, pagination, and exports. |
@@ -352,6 +379,13 @@ or browse [help wanted](https://github.com/DebasishMaji/Aegentra/issues?q=is%3Ai
 for deeper testing, adapter, and measurement work. Issues include scope,
 acceptance criteria, and code pointers. Comment before starting to coordinate;
 see the [contribution workflow](CONTRIBUTING.md#find-a-task-and-open-a-pull-request).
+
+Join [Discord technical discussions](https://discord.gg/fTgzhghpWt) for questions
+and implementation ideas. Discord is optional; keep task ownership, design
+decisions, and review evidence in the GitHub issue. The
+[new contributor opportunities](ROADMAP.md#4-extend-operational-tooling-and-application-evidence)
+include fault injection, trace visualization, provider evidence, and bounded
+evaluation; `needs design` proposals start with discussion.
 
 The [staged roadmap](ROADMAP.md) groups concrete tasks by contract coverage,
 measurement, and application examples. Read [governance](GOVERNANCE.md) for

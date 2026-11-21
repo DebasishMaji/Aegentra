@@ -2,6 +2,7 @@ import asyncio
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import stat
 import subprocess
@@ -26,6 +27,22 @@ from aegentra import (
     snapshot_database,
 )
 from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+def test_enterprise_guide_examples_execute_with_independent_temporary_state() -> None:
+    guide = Path(__file__).resolve().parents[1] / "docs" / "enterprise-scenarios.md"
+    examples = re.findall(r"```python\n(.*?)\n```", guide.read_text(), flags=re.DOTALL)
+    assert examples, "The enterprise guide must retain executable scenarios."
+    for number, example in enumerate(examples, 1):
+        result = subprocess.run(
+            [sys.executable, "-"],
+            input=example,
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        assert result.returncode == 0, f"Scenario {number}: {result.stdout}\n{result.stderr}"
 
 
 def cli(*arguments: str) -> subprocess.CompletedProcess[str]:

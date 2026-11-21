@@ -51,6 +51,23 @@ Evidence gate: scripted, independently counted outcomes; restart against the
 same live journal; an explicit counterexample for evidence changing after a
 read; no new core dependency or combined exactly-once/freshness guarantee.
 
+## 4. Extend operational tooling and application evidence
+
+The [enterprise scenarios](docs/enterprise-scenarios.md) are published starting
+resources, not implementations of the proposals below. Each issue records its
+own scope and acceptance evidence; check live assignees and linked PRs first.
+
+| Contribution area | Open proposals |
+|---|---|
+| Application and evaluation entry points | [Business-scope cookbook #10](https://github.com/DebasishMaji/Aegentra/issues/10), [curated replay corpus #11](https://github.com/DebasishMaji/Aegentra/issues/11), [shipping-label sandbox #13](https://github.com/DebasishMaji/Aegentra/issues/13) |
+| Failure-oriented storage coverage | [Post-effect persistence faults #14](https://github.com/DebasishMaji/Aegentra/issues/14), [snapshot interruption #15](https://github.com/DebasishMaji/Aegentra/issues/15) |
+| Operational and research tooling | [Unresolved-age summary #12](https://github.com/DebasishMaji/Aegentra/issues/12), [offline trace viewer #19](https://github.com/DebasishMaji/Aegentra/issues/19), [bounded exhaustive comparison #21](https://github.com/DebasishMaji/Aegentra/issues/21) |
+| Compatibility evidence | [Downstream wheel typing #16](https://github.com/DebasishMaji/Aegentra/issues/16), [optional dependency floors #17](https://github.com/DebasishMaji/Aegentra/issues/17), [Python 3.14 assessment #18](https://github.com/DebasishMaji/Aegentra/issues/18) |
+| Provider-evidence integration | [Authenticated evidence inbox #20](https://github.com/DebasishMaji/Aegentra/issues/20) |
+
+`needs design` means the boundary must be discussed before implementation;
+it is not approval of a public API, dependency, connector, or release commitment.
+
 ## What is deliberately not promised
 
 There is no planned date for production certification, a stable 1.0 API,
