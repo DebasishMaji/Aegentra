@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import stat
 import subprocess
 import sys
 import time
@@ -67,6 +68,33 @@ finally:
         check=True,
     )
     assert result.stdout.strip() == "held"
+
+
+@pytest.mark.parametrize("kind", ["directory", "fifo"])
+@pytest.mark.parametrize("mode", ["default", "require_existing", "inspection", "snapshot"])
+def test_nonregular_database_paths_are_rejected_before_sqlite_opens(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, kind: str, mode: str
+) -> None:
+    path = tmp_path / "not-a-database"
+    if kind == "directory":
+        path.mkdir()
+    else:
+        os.mkfifo(path)
+
+    def forbidden_connect(*args: object, **kwargs: object) -> None:
+        pytest.fail("A nonregular path reached SQLite; opening a FIFO can block.")
+
+    monkeypatch.setattr(sqlite3, "connect", forbidden_connect)
+    error = SnapshotUsageError if mode == "snapshot" else RuntimeUsageError
+    with pytest.raises(error, match="regular file"):
+        if mode == "snapshot":
+            snapshot_database(path, tmp_path / "archive.db")
+        elif mode == "inspection":
+            Inspection(path)
+        else:
+            Runtime(path, require_existing=mode == "require_existing")
+    assert not (tmp_path / "archive.db").exists()
+    assert path.is_dir() if kind == "directory" else stat.S_ISFIFO(path.stat().st_mode)
 
 
 @pytest.mark.parametrize("require_existing", [False, True])

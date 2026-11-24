@@ -61,6 +61,9 @@ with `SnapshotUsageError`, including before reading the source. Both the origina
 name and its alias are refused: link count cannot establish which filename owns
 the authoritative WAL. Read-only inspection archives also require an unaliased
 database file. Normal symlinks are resolved to their target and remain supported.
+Database paths must resolve to regular files: directories, FIFOs, sockets, and
+devices are rejected before SQLite opens them. This avoids treating a pipe as
+storage and potentially blocking during open; it does not authenticate a file.
 
 This checks the current link count, not history completeness, a WAL's identity,
 or filesystem changes after opening. Do not repair failures by blindly deleting
