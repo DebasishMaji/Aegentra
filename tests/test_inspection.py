@@ -149,6 +149,20 @@ async def test_applied_receipts_require_payload_opt_in(
         assert explicit["operation"]["receipt"] == outcome.receipt
 
 
+@pytest.mark.parametrize("include_payload", ["false", "true", 0, 1, None])
+async def test_payload_export_rejects_nonboolean_opt_in(
+    tmp_path: Path, operation: Operation, ledger: RefundLedger, include_payload: object
+) -> None:
+    path = tmp_path / "agent.sqlite3"
+    with Runtime(path) as runtime:
+        await runtime.perform(operation, tool=RefundTool(ledger))
+    with Inspection(path) as reader:
+        with pytest.raises(TypeError, match="include_payload must be a boolean"):
+            reader.export_trace(operation.key, include_payload=include_payload)
+        redacted = reader.export_trace(operation.key)["operation"]
+        assert "arguments" not in redacted and "receipt" not in redacted
+
+
 @pytest.mark.parametrize("limit", [0, -1, 1001, True, 1.5])
 def test_page_limits_are_bounded(tmp_path: Path, limit: int) -> None:
     path = tmp_path / "agent.sqlite3"

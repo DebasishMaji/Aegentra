@@ -8,6 +8,8 @@ def key_dict(key: OperationKey) -> dict[str, JSONValue]:
 
 
 def record_dict(record: OperationRecord, *, include_payload: bool = False) -> dict[str, JSONValue]:
+    if not isinstance(include_payload, bool):
+        raise TypeError("include_payload must be a boolean.")
     result: dict[str, JSONValue] = {
         "key": key_dict(record.key),
         "scope": {

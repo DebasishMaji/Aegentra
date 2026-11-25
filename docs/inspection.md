@@ -38,6 +38,9 @@ key before reconciliation; see [scope-based recovery](semantics.md#locate-an-unr
 operation, an event page, and its continuation sequence. Arguments and receipts
 are omitted unless `include_payload=True`. Metadata, approval references and
 adapter reasons can still be sensitive; this is not an automatic redaction tool.
+The Python flag must be an actual boolean. Strings such as `"false"` and
+integer truth values are rejected rather than accidentally exporting payloads
+from an unparsed configuration value.
 
 Both schema 1 and schema 2 can be inspected. Legacy events have no blocked-action
 metadata. Reading an older journal does not perform a migration.
