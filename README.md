@@ -337,6 +337,7 @@ novelty is claimed.
 | [Recovery](docs/recovery.md) | Observation budgets, deadlines, and unresolved outcomes. |
 | [Inspection](docs/inspection.md) | Read-only snapshots, event fields, pagination, and exports. |
 | [Operations](docs/operations.md) | Fail-closed startup, diagnostics, inspection archives, storage protection, and recovery. |
+| [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no provider calls. |
 | [Laboratory](docs/laboratory.md) | Controls, independent scoring, and matched comparisons. |
 | [Testing agent](docs/adversarial-testing.md) | Feedback-guided search, shrinking, replay, and limits. |
 | [Research gates](docs/research.md) | Prior art and the evidence needed for stronger claims. |
