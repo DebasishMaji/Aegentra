@@ -335,6 +335,7 @@ novelty is claimed.
 | [LangGraph integration](docs/langgraph.md) | Bound operations, JSON outcomes, graph execution, and ownership constraints. |
 | [Execution semantics](docs/semantics.md) | Dispatch reservations, crash boundaries, scope ownership, and schema upgrades. |
 | [Recovery](docs/recovery.md) | Observation budgets, deadlines, and unresolved outcomes. |
+| [Adapter authoring](docs/adapters.md) | Observation decision table, endpoint assumptions, and an independently counted sandbox walkthrough. |
 | [Inspection](docs/inspection.md) | Read-only snapshots, event fields, pagination, and exports. |
 | [Operations](docs/operations.md) | Fail-closed startup, diagnostics, inspection archives, storage protection, and recovery. |
 | [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no provider calls. |
