@@ -161,6 +161,36 @@ leave a complete artifact without a successful receipt**, for example if
 directory sync fails. Preserve and investigate it; do not overwrite or delete a
 potentially consumed archive automatically.
 
+## Incident triage: preserve evidence before changing state
+
+Start with the exact exception type or outcome, SDK/Python/SQLite versions,
+worker identity, and original operation key. Record only synthetic or
+appropriately protected evidence; identifiers and adapter reasons are not
+automatically safe to paste into an issue.
+
+| Symptom | Safe next step | Do not do this |
+|---|---|---|
+| `Unresolved` or `recovery_exhausted` | Retain the original key/scope and use the original adapter for a deliberate, bounded read-only lookup. Escalate an unavailable evidence source. | Treat a polling deadline as proof of failure or issue a replacement write. |
+| `JournalInUse` | Establish whether another worker legitimately owns this journal; coordinate shutdown before reopening. A separate `Inspection` can audit a valid journal without its writer lock. | Delete the retained `.lock` file, kill unrelated workers, or choose another journal to evade ownership. |
+| Missing file with `require_existing=True` | Stop dispatch and verify the configured path/mount with the application owner. Preserve any remaining journal/WAL evidence. | Bootstrap an empty journal or choose a fresh operation identity automatically. |
+| `JournalVersionError` | Record the version and refused schema/index condition. Stop affected writes and use a supported, explicitly reviewed migration path if one exists. | Edit schema/version markers until admission succeeds. |
+| `RuntimeUsageError` naming a hard link or nonregular path | Stop affected workers and establish the authoritative regular file and its WAL. Preserve aliases until their relationship is understood. | Blindly unlink aliases, remove sidecars, or open a FIFO/device directly. |
+| Ownership/thread/loop usage error | Route work back to the runtime's owning process, thread, and loop; await active tasks before close. | Disable SQLite thread checks or offload the same runtime into a worker thread. |
+| `EvidenceMismatch`, `AdapterMismatch`, or `IntentConflict` | Compare the trusted adapter/version and original approved intent without exposing payloads. Treat this as a contract/configuration discrepancy. | Weaken identity checks, silently rebind the operation, or normalize an amount to make a retry pass. |
+| Capture failed and destination exists | Protect the artifact and collect the error/target metadata. Publication may have completed before directory sync or the final deadline check failed. | Overwrite/delete a potentially consumed artifact or announce a successful capture without its receipt. |
+
+`healthy=true` reports structural checks, not provider settlement. A blocked
+proposal belongs to the original operation's event history; it is not a queued
+replacement that will execute after reconciliation. Diagnosis must not itself
+turn into a business write.
+
+For a reproducible sandbox starting point, use the
+[adapter walkthrough](adapters.md#check-the-distinctions-offline), then the
+[bounded recovery guide](recovery.md). For CLI error routing, use the
+[status recipe](recipes.md#consume-status-without-confusing-failure-classes).
+If a journal cannot be opened, these recipes are not permission to repair it
+in place; preserve authoritative evidence and involve the application owner.
+
 ## Recovery and production acceptance
 
 An old journal can omit a reservation whose external effect already happened.
