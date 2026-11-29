@@ -70,3 +70,61 @@ Do not use schema edits as an operational diagnosis or repair technique. This
 recipe never retries dispatch, creates fallback state, or exports payloads.
 Identifiers and reasons can still be sensitive even in default reports. See
 [operations](operations.md) for storage protection and recovery boundaries.
+
+## Exhaust recovery, restart, and reconcile without another write
+
+This uses a deliberately late provider commit. The first recovery allowance
+ends before final evidence exists; that is an unresolved result, not a failed
+refund. The scenario driver advances the provider only after the worker closes.
+
+```python
+import asyncio
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import (
+    BlockedByUnresolvedEffect, EffectScope, Knowledge, Operation,
+    RecoveryBudget, Runtime, Unresolved,
+)
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def demonstrate(root):
+    source = root / "journal.db"
+    ledger = RefundLedger(root / "provider.db")
+    tool = RefundTool(ledger, Scenario.DELAYED_COMMIT)
+    operation = Operation(
+        "approved-42", EffectScope("demo", "payments", "order-42", "refund"),
+        "approval-42", {"amount_minor": 5000, "currency": "USD"},
+    )
+    budget = RecoveryBudget(max_observations=1, timeout_seconds=1.0)
+    with Runtime(source) as runtime:
+        assert isinstance(await runtime.perform(operation, tool=tool), Unresolved)
+        exhausted = await runtime.recover(operation.key, tool=tool, budget=budget)
+        assert isinstance(exhausted, Unresolved)
+        assert runtime.events(operation.key)[-1].kind == "recovery_exhausted"
+        alternate = replace(operation, operation_id="alternate-proposal")
+        blocked = await runtime.perform(alternate, tool=tool)
+        assert isinstance(blocked, BlockedByUnresolvedEffect)
+        assert blocked.blocking_operation.key == operation.key
+        assert len(ledger.refunds()) == 0 and ledger.pending_count() == 1
+
+    ledger.commit_pending(operation.key)
+    with Runtime(source, require_existing=True) as restarted:
+        confirmed = await restarted.recover(operation.key, tool=tool, budget=budget)
+        assert confirmed.record.knowledge is Knowledge.APPLIED
+        assert restarted.find_unresolved(operation.scope) is None
+        assert len(ledger.refunds()) == 1 and ledger.pending_count() == 0
+    print("One late refund confirmed after restart; no replacement was dispatched.")
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(demonstrate(Path(directory)))
+```
+
+Budget counts limit started observations, including an interrupted lookup, and
+deadlines are cooperative. Provider exceptions and caller cancellation are not
+silently treated as final non-execution. Preserve the same live journal and
+adapter name/version across restart. The blocked proposal has no operation row
+and is never queued for automatic execution after the original settles.
