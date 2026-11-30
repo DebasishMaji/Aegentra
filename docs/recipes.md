@@ -128,3 +128,81 @@ deadlines are cooperative. Provider exceptions and caller cancellation are not
 silently treated as final non-execution. Preserve the same live journal and
 adapter name/version across restart. The blocked proposal has no operation row
 and is never queued for automatic execution after the original settles.
+
+## Verify a transferred archive without mistaking it for a redacted export
+
+Retain the capture receipt independently. Its size/SHA-256 detects accidental
+transfer changes only relative to that trusted receipt, not a malicious change
+to both files. Verify a standalone archive in a separate diagnostic process;
+never raw-open a live journal while this process holds SQLite connections to it.
+
+```python
+import asyncio
+import hashlib
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import (
+    EffectScope, Inspection, Operation, Runtime, SnapshotUsageError, snapshot_database,
+)
+from aegentra.sandbox import RefundLedger, RefundTool
+
+
+async def seed(root):
+    ledger = RefundLedger(root / "provider.db")
+    with Runtime(root / "journal.db") as runtime:
+        for tenant in ("demo-a", "demo-b"):
+            await runtime.perform(
+                Operation(
+                    "approved-42", EffectScope(tenant, "payments", "order-42", "refund"),
+                    "approval-42", {"amount_minor": 5000, "currency": "USD"},
+                ),
+                tool=RefundTool(ledger),
+            )
+
+
+def matches_receipt(path, receipt):
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return (
+        path.stat().st_size == receipt["size_bytes"]
+        and digest.hexdigest() == receipt["sha256"]
+    )
+
+
+with TemporaryDirectory() as directory:
+    root = Path(directory)
+    asyncio.run(seed(root))
+    archive = root / "incident.db"
+    captured = snapshot_database(root / "journal.db", archive)
+    retained_receipt = captured.as_dict()
+    assert matches_receipt(archive, retained_receipt)
+    with Inspection(archive) as audit:
+        assert audit.snapshot_info == captured.info
+        assert len(audit.list_operations(tenant="demo-a", knowledge=None).records) == 1
+        all_records = audit.list_operations(knowledge=None).records
+        assert {record.key.tenant for record in all_records} == {"demo-a", "demo-b"}
+        assert all(record.arguments["amount_minor"] == 5000 for record in all_records)
+    try:
+        Runtime(archive, require_existing=True)
+    except SnapshotUsageError:
+        pass
+    else:
+        raise AssertionError("An archive cannot become live write authority.")
+    transferred = root / "transferred.db"
+    shutil.copyfile(archive, transferred)
+    assert matches_receipt(transferred, retained_receipt)
+    with transferred.open("ab") as stream:
+        stream.write(b"synthetic transfer damage")
+    assert not matches_receipt(transferred, retained_receipt)
+    print("Both tenants were captured; transferred damage was detected.")
+```
+
+Filtering inspection output did not filter the artifact. It contains every
+tenant's arguments, receipts, and events. Protect the archive directory,
+receipt, transport, and retention independently; inspect only trusted files.
+The receipt timestamp is not the time of a provider effect, and a valid hash
+does not authorize restoration, overwrite, or snapshot promotion.
