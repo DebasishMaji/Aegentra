@@ -87,3 +87,21 @@ jobs:
           cd "$RUNNER_TEMP"
           "$RUNNER_TEMP/aegentra-wheel/bin/python" \
             "$GITHUB_WORKSPACE/examples/langgraph_refund.py"
+
+  storage-macos:
+    name: macOS storage (Python 3.12)
+    runs-on: macos-latest
+    timeout-minutes: 10
+    env:
+      UV_PYTHON: "3.12"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --python "3.12"
+      - name: Verify the storage-job interpreter
+        run: uv run --locked python -c "import sys; assert sys.version_info[:2] == (3, 12)"
+      - name: Exercise local storage and crash boundaries
+        run: uv run --locked pytest -q tests/test_operations.py tests/test_crash_recovery.py

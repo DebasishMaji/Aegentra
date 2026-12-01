@@ -88,6 +88,13 @@ Arguments and receipts must remain opt-in in exported traces. Exercise the
 installed wheel as well as the editable checkout when changing packaging or CLI
 entry points.
 
+CI runs the complete checks and wheel exercises on Linux with Python
+3.11/3.12/3.13. A separate `macos-latest` job runs only operations and
+crash-recovery tests on Python 3.12, without the optional integration extra,
+under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
+claim about every macOS/Python or filesystem combination. Platform failures
+need evidence, not broad skips or `continue-on-error`.
+
 Optional integrations must not enter the core import path. Exercise their tools
 inside a compiled graph, including invalid arguments, cancellation, and provider
 exceptions. A framework-level successful tool response is not a confirmed
