@@ -206,3 +206,62 @@ tenant's arguments, receipts, and events. Protect the archive directory,
 receipt, transport, and retention independently; inspect only trusted files.
 The receipt timestamp is not the time of a provider effect, and a valid hash
 does not authorize restoration, overwrite, or snapshot promotion.
+
+## Page a pinned inspection while a writer continues
+
+Keep the same reader and filters while following `next_cursor`. Operation
+cursors are the full `(tenant, account, operation_id)` key, not an integer
+offset or an operation ID alone. Separate CLI invocations do not share this
+pinned view.
+
+```python
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import EffectScope, Inspection, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+async def demonstrate(root):
+    source = root / "journal.db"
+    ledger = RefundLedger(root / "provider.db")
+    tool = RefundTool(ledger, Scenario.UNOBSERVABLE)
+
+    def operation(identifier):
+        return Operation(
+            identifier, EffectScope("demo", "payments", f"order-{identifier}", "refund"),
+            f"approval-{identifier}", {"amount_minor": 5000, "currency": "USD"},
+        )
+
+    with Runtime(source) as runtime:
+        for identifier in ("b", "d", "f"):
+            await runtime.perform(operation(identifier), tool=tool)
+        with Inspection(source) as reader:
+            page = reader.list_operations(tenant="demo", knowledge=None, limit=1)
+            seen = [record.key for record in page.records]
+            assert seen[0].operation_id == "b" and page.next_cursor is not None
+            await runtime.perform(operation("c"), tool=tool)
+            while page.next_cursor is not None:
+                page = reader.list_operations(
+                    tenant="demo", knowledge=None, after=page.next_cursor, limit=1
+                )
+                seen.extend(record.key for record in page.records)
+            assert [key.operation_id for key in seen] == ["b", "d", "f"]
+            assert len(set(seen)) == 3
+        with Inspection(source) as fresh:
+            now = fresh.list_operations(tenant="demo", knowledge=None)
+            assert [record.key.operation_id for record in now.records] == [
+                "b", "c", "d", "f",
+            ]
+    print("Pinned pages stayed consistent; a fresh inspection saw the new commit.")
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(demonstrate(Path(directory)))
+```
+
+End when `next_cursor is None`, not when a page happens to be full. Keep
+inspections short so they do not retain WAL pages indefinitely. Page limits
+bound record count, not the size of one payload or the total scan. This recipe
+is an audit traversal, not a change feed or authorization to perform a write.
