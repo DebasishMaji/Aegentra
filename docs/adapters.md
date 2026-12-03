@@ -112,3 +112,61 @@ caller cancellation propagate. Await cancelled tasks before closing the
 runtime. Read [semantics](semantics.md) and [bounded recovery](recovery.md)
 before choosing polling behavior. Passing these sandbox cases is not provider
 certification, a proof over arbitrary endpoints, or production readiness.
+
+## Counterexample: a false finality assertion defeats the boundary
+
+The runtime cannot discover that an adapter's well-bound observation is false.
+This intentionally incorrect adapter labels a pending request finally absent.
+It preserves the original operation key and payload digest, so identity binding
+cannot detect the lie. Run only in this disposable sandbox.
+
+```python
+import asyncio
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from aegentra import EffectScope, Knowledge, Observation, Operation, Runtime
+from aegentra.sandbox import RefundLedger, RefundTool, Scenario
+
+
+class IncorrectAbsenceAdapter(RefundTool):
+    async def observe(self, record):
+        return Observation.not_applied(
+            record, reason="Incorrectly treating a non-final lookup as final absence."
+        )
+
+
+async def demonstrate(root):
+    ledger = RefundLedger(root / "provider.db")
+    adapter = IncorrectAbsenceAdapter(ledger, Scenario.DELAYED_COMMIT)
+    operation = Operation(
+        "approved-42", EffectScope("demo", "payments", "order-42", "refund"),
+        "approval-42", {"amount_minor": 5000, "currency": "USD"},
+    )
+    with Runtime(root / "journal.db") as runtime:
+        initial = await runtime.perform(operation, tool=adapter)
+        assert initial.record.knowledge is Knowledge.UNKNOWN
+        assert ledger.pending_count() == 1
+        false_finality = await runtime.reconcile(operation.key, tool=adapter)
+        assert false_finality.record.knowledge is Knowledge.NOT_APPLIED_FINAL
+        assert runtime.find_unresolved(operation.scope) is None
+        ledger.commit_pending(operation.key)
+        assert len(ledger.refunds()) == 1
+        assert runtime.inspect(operation.key).knowledge is Knowledge.NOT_APPLIED_FINAL
+    print("Counterexample retained: provider effect contradicts trusted finality.")
+
+
+with TemporaryDirectory() as directory:
+    asyncio.run(demonstrate(Path(directory)))
+```
+
+The journal is structurally valid but its knowledge claim is wrong. The
+independent provider effect exposes the contract violation; observing the
+client outcome alone would miss it. Do not copy this adapter or weaken checks
+to make it appear correct. Real adapters must establish final exclusion from
+authoritative endpoint semantics, including pending and late execution.
+
+Settled scope release is conditional on that trusted claim. It is not proof
+that a future refund is appropriate, nor is the scope a permanent deduplication
+key. Neither the core library nor a generic response-status check can certify
+an arbitrary provider's finality semantics.
