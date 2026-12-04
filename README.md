@@ -339,6 +339,7 @@ novelty is claimed.
 | [Inspection](docs/inspection.md) | Read-only snapshots, event fields, pagination, and exports. |
 | [Operations](docs/operations.md) | Fail-closed startup, diagnostics, inspection archives, storage protection, and recovery. |
 | [Runnable recipes](docs/recipes.md) | Disposable operator workflows with asserted outcomes and no provider calls. |
+| [Application review](docs/operations.md#application-integration-review) | Integration acceptance evidence and responsibilities outside the SDK. |
 | [Laboratory](docs/laboratory.md) | Controls, independent scoring, and matched comparisons. |
 | [Testing agent](docs/adversarial-testing.md) | Feedback-guided search, shrinking, replay, and limits. |
 | [Research gates](docs/research.md) | Prior art and the evidence needed for stronger claims. |

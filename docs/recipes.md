@@ -84,8 +84,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from aegentra import (
-    BlockedByUnresolvedEffect, EffectScope, Knowledge, Operation,
-    RecoveryBudget, Runtime, Unresolved,
+    BlockedByUnresolvedEffect,
+    EffectScope,
+    Knowledge,
+    Operation,
+    RecoveryBudget,
+    Runtime,
+    Unresolved,
 )
 from aegentra.sandbox import RefundLedger, RefundTool, Scenario
 
@@ -95,8 +100,10 @@ async def demonstrate(root):
     ledger = RefundLedger(root / "provider.db")
     tool = RefundTool(ledger, Scenario.DELAYED_COMMIT)
     operation = Operation(
-        "approved-42", EffectScope("demo", "payments", "order-42", "refund"),
-        "approval-42", {"amount_minor": 5000, "currency": "USD"},
+        "approved-42",
+        EffectScope("demo", "payments", "order-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "USD"},
     )
     budget = RecoveryBudget(max_observations=1, timeout_seconds=1.0)
     with Runtime(source) as runtime:
@@ -144,7 +151,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from aegentra import (
-    EffectScope, Inspection, Operation, Runtime, SnapshotUsageError, snapshot_database,
+    EffectScope,
+    Inspection,
+    Operation,
+    Runtime,
+    SnapshotUsageError,
+    snapshot_database,
 )
 from aegentra.sandbox import RefundLedger, RefundTool
 
@@ -155,8 +167,10 @@ async def seed(root):
         for tenant in ("demo-a", "demo-b"):
             await runtime.perform(
                 Operation(
-                    "approved-42", EffectScope(tenant, "payments", "order-42", "refund"),
-                    "approval-42", {"amount_minor": 5000, "currency": "USD"},
+                    "approved-42",
+                    EffectScope(tenant, "payments", "order-42", "refund"),
+                    "approval-42",
+                    {"amount_minor": 5000, "currency": "USD"},
                 ),
                 tool=RefundTool(ledger),
             )
@@ -167,10 +181,7 @@ def matches_receipt(path, receipt):
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
-    return (
-        path.stat().st_size == receipt["size_bytes"]
-        and digest.hexdigest() == receipt["sha256"]
-    )
+    return path.stat().st_size == receipt["size_bytes"] and digest.hexdigest() == receipt["sha256"]
 
 
 with TemporaryDirectory() as directory:
@@ -230,8 +241,10 @@ async def demonstrate(root):
 
     def operation(identifier):
         return Operation(
-            identifier, EffectScope("demo", "payments", f"order-{identifier}", "refund"),
-            f"approval-{identifier}", {"amount_minor": 5000, "currency": "USD"},
+            identifier,
+            EffectScope("demo", "payments", f"order-{identifier}", "refund"),
+            f"approval-{identifier}",
+            {"amount_minor": 5000, "currency": "USD"},
         )
 
     with Runtime(source) as runtime:
@@ -252,7 +265,10 @@ async def demonstrate(root):
         with Inspection(source) as fresh:
             now = fresh.list_operations(tenant="demo", knowledge=None)
             assert [record.key.operation_id for record in now.records] == [
-                "b", "c", "d", "f",
+                "b",
+                "c",
+                "d",
+                "f",
             ]
     print("Pinned pages stayed consistent; a fresh inspection saw the new commit.")
 

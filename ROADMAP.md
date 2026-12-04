@@ -2,8 +2,8 @@
 
 The goal is a small, auditable boundary for uncertain external effects, not an
 all-purpose agent framework. Current functionality and evidence are described
-in the [README](README.md); the work below is proposed or in progress, **not
-already delivered**.
+in the [README](README.md). Rows below distinguish published starting resources
+from remaining proposals; an issue link alone does not mean work is delivered.
 
 Issue threads are the source of truth for status, assignees, design decisions,
 and linked pull requests. These stages express priorities, not release dates,
@@ -13,16 +13,20 @@ mandatory dependencies, or promises that every proposal will merge.
 
 | Opportunity | Starting point |
 |---|---|
-| [CLI diagnostic automation](https://github.com/DebasishMaji/Aegentra/issues/1) | A bounded documentation task for a first contribution. |
+| [CLI diagnostic automation](https://github.com/DebasishMaji/Aegentra/issues/1) | Published [four-exit-code recipe](docs/recipes.md#consume-status-without-confusing-failure-classes); further refinements should coordinate in the issue. |
 | [Literal-percent/Unicode path coverage](https://github.com/DebasishMaji/Aegentra/issues/2) | Check the assigned volunteer and [PR #5](https://github.com/DebasishMaji/Aegentra/pull/5) before starting overlapping work. |
-| [Adapter observation decision table](https://github.com/DebasishMaji/Aegentra/issues/6) | Document existing methods and trusted finality assertions; good first issue. |
-| [Operator triage runbook](https://github.com/DebasishMaji/Aegentra/issues/7) | Evidence-preserving actions for uncertainty and storage failures. |
-| [Focused macOS storage CI](https://github.com/DebasishMaji/Aegentra/issues/8) | Continuous coverage beyond the existing Linux matrix. |
+| [Adapter observation decision table](https://github.com/DebasishMaji/Aegentra/issues/6) | Published [adapter guide](docs/adapters.md), including a false-finality negative control. |
+| [Operator triage runbook](https://github.com/DebasishMaji/Aegentra/issues/7) | Published [incident triage](docs/operations.md#incident-triage-preserve-evidence-before-changing-state) and [restart/recovery recipe](docs/recipes.md#exhaust-recovery-restart-and-reconcile-without-another-write). |
+| [Focused macOS storage CI](https://github.com/DebasishMaji/Aegentra/issues/8) | A Python 3.12 storage/crash job is configured; consult actual workflow results rather than assuming a platform pass. |
 
 Evidence gate: runnable examples and deterministic regressions must preserve
 intent binding, unresolved obligations, read-only recovery, and snapshot
 quarantine. A format or filesystem error must not become permission to start
 fresh business state.
+
+Use the [application integration review](docs/operations.md#application-integration-review)
+to record the evidence still needed outside the SDK. The current core also
+rejects nonregular database paths and nonboolean payload-export flags.
 
 ## 2. Establish measured adapter and scaling evidence
 

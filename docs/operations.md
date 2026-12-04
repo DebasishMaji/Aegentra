@@ -214,3 +214,34 @@ growth, and archive failures. Enforce payload/storage quotas in the application.
 Manage encryption at rest, access control, audit export, retention, and credential
 handling externally. No compliance attestation or provider-specific production
 validation is implied by this local-storage baseline.
+
+## Application integration review
+
+Review the application and its actual provider, not only the SDK test suite.
+For each row, retain a synthetic trace, the observed external effects, and the
+decision made. An unchecked assumption is an open deployment question, not a
+reason to bypass a fail-closed error.
+
+| Boundary | Acceptance evidence to collect |
+|---|---|
+| Approved intent | Reject a modified amount, currency, approval, or payload under the same operation key; establish authorization before constructing the operation. |
+| Business identity | Two tool names for the same consequential effect map to the same trusted scope; an alternate proposal is blocked while the original is unknown. |
+| Independent operations | Unrelated scopes can proceed; after settlement, another write still needs new, independently validated authorization. Scope release is not permanent deduplication. |
+| Provider evidence | A late commit and an empty non-final lookup remain unknown until authoritative evidence is available. Count provider effects independently of returned labels. |
+| Adapter evolution | Reconciliation with another adapter name/version fails rather than silently changing the meaning of the recorded operation. |
+| Crash and restart | Restart after a possible send using the same live journal and key, with `require_existing=True`; read-only reconciliation must not dispatch again. |
+| Lost or wrong volume | Missing/uninitialized state stops dispatch. Validate volume identity externally: `require_existing` cannot recognize another valid but incomplete journal. |
+| Worker ownership | Parallel proposals and cancellation preserve reservations. Runtime use remains in its owning process/thread/loop; shutdown awaits active calls. |
+| Operator access | Diagnostic code never settles effects. Exports omit payloads by default; archives and receipts are protected because captures contain every tenant. |
+| Storage failure | Exercise the actual filesystem and disk/WAL limits. Snapshot failures must not overwrite existing artifacts or imply a successful receipt. |
+
+Use the [adapter counterexample](adapters.md#counterexample-a-false-finality-assertion-defeats-the-boundary)
+as a negative control: a false provider assertion must not disappear behind
+green client labels in the application's evaluation. Use
+[runnable recipes](recipes.md) for controlled starting traces, not as evidence
+that a real provider or deployment has been validated.
+
+Document remaining liveness and recovery limits explicitly. This alpha has no
+generic write retry, restore/promotion mechanism, distributed lease, or atomic
+transaction spanning provider and journal. Application acceptance is not a
+library certification or evidence of research novelty.

@@ -63,8 +63,10 @@ async def demonstrate(root):
     ):
         ledger = RefundLedger(root / f"{scenario}-provider.db")
         operation = Operation(
-            "approved-42", EffectScope("demo", "payments", "order-42", "refund"),
-            "approval-42", {"amount_minor": 5000, "currency": "USD"},
+            "approved-42",
+            EffectScope("demo", "payments", "order-42", "refund"),
+            "approval-42",
+            {"amount_minor": 5000, "currency": "USD"},
         )
         tool = RefundTool(ledger, scenario)
         with Runtime(root / f"{scenario}-journal.db") as runtime:
@@ -76,8 +78,7 @@ async def demonstrate(root):
                 ledger.commit_pending(operation.key)
             result = await runtime.reconcile(operation.key, tool=tool)
             expected = (
-                Knowledge.NOT_APPLIED_FINAL
-                if scenario is Scenario.REJECTED else Knowledge.APPLIED
+                Knowledge.NOT_APPLIED_FINAL if scenario is Scenario.REJECTED else Knowledge.APPLIED
             )
             assert result.record.knowledge is expected
             assert len(ledger.refunds()) == (0 if scenario is Scenario.REJECTED else 1)
@@ -140,8 +141,10 @@ async def demonstrate(root):
     ledger = RefundLedger(root / "provider.db")
     adapter = IncorrectAbsenceAdapter(ledger, Scenario.DELAYED_COMMIT)
     operation = Operation(
-        "approved-42", EffectScope("demo", "payments", "order-42", "refund"),
-        "approval-42", {"amount_minor": 5000, "currency": "USD"},
+        "approved-42",
+        EffectScope("demo", "payments", "order-42", "refund"),
+        "approval-42",
+        {"amount_minor": 5000, "currency": "USD"},
     )
     with Runtime(root / "journal.db") as runtime:
         initial = await runtime.perform(operation, tool=adapter)
