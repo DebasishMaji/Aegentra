@@ -32,6 +32,12 @@ jobs:
       - run: uv run --locked --extra langgraph pytest
       - run: uv run --locked --extra langgraph python examples/refund_recovery.py
       - run: uv run --locked --extra langgraph python examples/deployment_handoff.py
+      - name: Exercise the bounded read-only summary
+        run: |
+          uv run --locked --extra langgraph python examples/refund_recovery.py \
+            --directory "$RUNNER_TEMP/aegentra-summary-demo"
+          uv run --locked --extra langgraph python examples/unresolved_summary.py \
+            "$RUNNER_TEMP/aegentra-summary-demo/agent.sqlite3"
       - run: uv run --locked --extra langgraph python examples/adversarial_testing.py
       - run: uv run --locked --extra langgraph python examples/langgraph_refund.py
       - run: uv build
@@ -47,6 +53,8 @@ jobs:
           "$RUNNER_TEMP/aegentra-wheel/bin/python" \
             "$GITHUB_WORKSPACE/examples/refund_recovery.py" --directory "$RUNNER_TEMP/aegentra-demo"
           "$RUNNER_TEMP/aegentra-wheel/bin/python" "$GITHUB_WORKSPACE/examples/deployment_handoff.py"
+          "$RUNNER_TEMP/aegentra-wheel/bin/python" "$GITHUB_WORKSPACE/examples/unresolved_summary.py" \
+            "$RUNNER_TEMP/aegentra-demo/agent.sqlite3"
           "$RUNNER_TEMP/aegentra-wheel/bin/aegentra" trace "$RUNNER_TEMP/aegentra-demo/agent.sqlite3" \
             --tenant shop --account payments --operation-id approved-refund-42 \
             > "$RUNNER_TEMP/aegentra-demo-trace.json"

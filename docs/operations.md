@@ -103,6 +103,49 @@ exit 3. The laboratory/testing commands also retain their documented exit-3
 invariant-violation behavior. Arguments and receipts require `--include-payload`;
 identifiers, approval references, and reasons can still be sensitive.
 
+## Bounded unresolved-age report
+
+The checkout example [unresolved_summary.py](../examples/unresolved_summary.py)
+aggregates unknown operations through one read-only, pinned `Inspection`:
+
+```sh
+uv run python examples/unresolved_summary.py /srv/agent/obligations.sqlite3 \
+  --max-records 10000 --max-seconds 1 --page-size 100 \
+  --as-of 2026-12-05T12:00:00+00:00
+```
+
+Omit `--as-of` to use UTC now after opening the inspection. This sets the age
+reference only; it does not rewind journal state. Age starts at the
+journal's `created_at`, not provider completion or the last recovery attempt.
+`updated_at` records journal activity, including reconciliation, not the time
+the provider's state last changed.
+Per-record ages are floored to whole seconds; `mean` is the floored mean of
+those integer ages. Malformed, timezone-naive, unrepresentable, and future
+timestamps are counted separately and excluded from age statistics. With no
+valid ages, the youngest, oldest, and mean are JSON `null`, not zero.
+
+`complete=false` means `unresolved_count` is only an observed lower bound and
+age statistics describe only that subset. `stop_reason` distinguishes record
+and time budgets from a complete scan. Do not publish partial counts as total
+backlog gauges or interpret a partial zero as an empty journal. Exit 0 means
+the report was generated, not that its scan completed; consumers must check
+`complete`. Errors exit 1 and invalid arguments exit 2.
+
+The record cap bounds processed records; pagination may fetch one lookahead
+record. The cooperative time budget starts after inspection setup, checks
+between reads and records, and cannot preempt a blocked SQLite call or bound
+SQL work. The report holds the inspection's existing view, even if a worker
+settles an operation meanwhile. Reopen for later commits and keep read views
+short to avoid retaining WAL pages. Reports from inspection archives describe
+archived obligations, not the live worker's backlog.
+
+Default JSON contains no operation, tenant, account, resource, approval,
+payload, receipt, or adapter-reason fields. Aggregates can still disclose
+activity volumes; control access to them. The reader does not invoke providers,
+retry, settle, expire, or delete obligations. Old age is not non-execution
+evidence or permission to write again. Investigate old unresolved work using
+the original adapter and scoped provider evidence.
+
 ## Consistent inspection snapshots
 
 ```sh

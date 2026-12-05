@@ -57,11 +57,15 @@ The [enterprise scenarios](docs/enterprise-scenarios.md) are published starting
 resources, not implementations of the proposals below. Each issue records its
 own scope and acceptance evidence; check live assignees and linked PRs first.
 
+The [bounded unresolved-age example](examples/unresolved_summary.py) is now
+published for [#12](https://github.com/DebasishMaji/Aegentra/issues/12), pending
+issue review. Its reports are pinned-view aggregates, not provider evidence.
+
 | Contribution area | Open proposals |
 |---|---|
 | Application and evaluation entry points | [Business-scope cookbook #10](https://github.com/DebasishMaji/Aegentra/issues/10), [curated replay corpus #11](https://github.com/DebasishMaji/Aegentra/issues/11), [shipping-label sandbox #13](https://github.com/DebasishMaji/Aegentra/issues/13) |
 | Failure-oriented storage coverage | [Post-effect persistence faults #14](https://github.com/DebasishMaji/Aegentra/issues/14), [snapshot interruption #15](https://github.com/DebasishMaji/Aegentra/issues/15) |
-| Operational and research tooling | [Unresolved-age summary #12](https://github.com/DebasishMaji/Aegentra/issues/12), [offline trace viewer #19](https://github.com/DebasishMaji/Aegentra/issues/19), [bounded exhaustive comparison #21](https://github.com/DebasishMaji/Aegentra/issues/21) |
+| Operational and research tooling | [Unresolved-age summary #12](https://github.com/DebasishMaji/Aegentra/issues/12) (implementation published; review), [offline trace viewer #19](https://github.com/DebasishMaji/Aegentra/issues/19), [bounded exhaustive comparison #21](https://github.com/DebasishMaji/Aegentra/issues/21) |
 | Compatibility evidence | [Downstream wheel typing #16](https://github.com/DebasishMaji/Aegentra/issues/16), [optional dependency floors #17](https://github.com/DebasishMaji/Aegentra/issues/17), [Python 3.14 assessment #18](https://github.com/DebasishMaji/Aegentra/issues/18) |
 | Provider-evidence integration | [Authenticated evidence inbox #20](https://github.com/DebasishMaji/Aegentra/issues/20) |
 
