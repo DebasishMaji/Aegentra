@@ -1,4 +1,5 @@
 import asyncio
+import sqlite3
 from dataclasses import replace
 from pathlib import Path
 
@@ -78,6 +79,95 @@ async def test_confirmation_is_replayed_without_another_write(
             "dispatch_reserved",
             "observed_applied",
         ]
+
+
+@pytest.mark.parametrize("boundary", ["observation", "event", "commit"])
+async def test_confirmation_persistence_failure_preserves_reservation_and_recovers_once(
+    tmp_path: Path, operation: Operation, ledger: RefundLedger, boundary: str
+) -> None:
+    path = tmp_path / "agent.sqlite3"
+    executions = []
+    reservations = []
+    statements = []
+
+    class CommittedRefund(RefundTool):
+        async def execute(self, record: OperationRecord) -> Observation:
+            executions.append(record.key)
+            reservations.append((record, runtime.events(record.key)))
+            observation = await super().execute(record)
+            assert observation.knowledge is Knowledge.APPLIED
+            assert len(ledger.refunds()) == 1
+            db = runtime._journal._db
+            if boundary == "commit":
+                db.set_authorizer(
+                    lambda action, argument, *_: (
+                        sqlite3.SQLITE_DENY
+                        if action == sqlite3.SQLITE_TRANSACTION and argument == "COMMIT"
+                        else sqlite3.SQLITE_OK
+                    )
+                )
+            else:
+                target = (
+                    "BEFORE UPDATE ON operations WHEN NEW.knowledge = 'applied'"
+                    if boundary == "observation"
+                    else "BEFORE INSERT ON events WHEN NEW.kind = 'observed_applied'"
+                )
+                db.execute(
+                    f"CREATE TEMP TRIGGER reject_confirmation {target} "
+                    "BEGIN SELECT RAISE(ABORT, 'injected confirmation failure'); END"
+                )
+            db.set_trace_callback(statements.append)
+            return observation
+
+    tool = CommittedRefund(ledger)
+    with Runtime(path) as runtime:
+        try:
+            with pytest.raises(sqlite3.DatabaseError) as failure:
+                await runtime.perform(operation, tool=tool)
+        finally:
+            runtime._journal._db.set_authorizer(None)
+            runtime._journal._db.set_trace_callback(None)
+        assert failure.value.sqlite_errorcode == (
+            sqlite3.SQLITE_AUTH if boundary == "commit" else sqlite3.SQLITE_CONSTRAINT_TRIGGER
+        )
+        reserved, events = reservations[0]
+        assert reserved.knowledge is Knowledge.UNKNOWN
+        assert reserved.phase is Phase.RESERVED
+        assert reserved.receipt_json is None
+        assert runtime.inspect(operation.key) == reserved
+        assert runtime.find_unresolved(operation.scope) == reserved
+        assert runtime.events(operation.key) == events
+        assert [event.kind for event in events] == ["dispatch_reserved"]
+        assert not runtime._journal._db.in_transaction
+        assert any("UPDATE operations" in statement for statement in statements)
+        if boundary == "commit":
+            assert any("INSERT INTO events" in statement for statement in statements)
+
+    with Runtime(path, require_existing=True) as restarted:
+        assert restarted.inspect(operation.key) == reserved
+        assert restarted.events(operation.key) == events
+        blocked = await restarted.perform(
+            replace(operation, operation_id="replanned-after-storage-error"), tool=tool
+        )
+        assert isinstance(blocked, BlockedByUnresolvedEffect)
+        assert blocked.blocking_operation == reserved
+        assert len(ledger.refunds()) == 1
+        recovered = await restarted.reconcile(operation.key, tool=tool)
+        assert isinstance(recovered, ConfirmedApplied)
+        assert recovered.receipt["provider_id"] == ledger.refunds()[0].provider_id
+        assert restarted.find_unresolved(operation.scope) is None
+        assert [event.kind for event in restarted.events(operation.key)] == [
+            "dispatch_reserved",
+            "effect_blocked",
+            "reconciliation_started",
+            "observed_applied",
+        ]
+
+    with Runtime(path, require_existing=True) as verified:
+        assert verified.inspect(operation.key) == recovered.record
+        assert await verified.perform(operation, tool=tool) == recovered
+    assert executions == [operation.key]
+    assert len(ledger.refunds()) == 1
 
 
 async def test_restart_reconciles_lost_acknowledgment(
