@@ -204,6 +204,15 @@ leave a complete artifact without a successful receipt**, for example if
 directory sync fails. Preserve and investigate it; do not overwrite or delete a
 potentially consumed archive automatically.
 
+The Linux/macOS interrupt regression synchronizes a child inside backup before
+publication, then sends `SIGINT` to that exact process. On that path, Python's
+`KeyboardInterrupt` unwinds capture, removes only private temporary artifacts,
+and leaves source operations/events plus unrelated or competing files intact.
+This is not a promise for hard kills, blocked filesystem calls, or interrupts
+after atomic publication: a complete destination may already exist without a
+success receipt. No production signal handler or global cancellation policy is
+installed by the SDK.
+
 ## Incident triage: preserve evidence before changing state
 
 Start with the exact exception type or outcome, SDK/Python/SQLite versions,

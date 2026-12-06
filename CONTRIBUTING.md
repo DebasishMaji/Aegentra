@@ -94,8 +94,8 @@ check valid and deliberately invalid downstream consumers against the installed
 core wheel, outside the checkout and without LangGraph. It verifies `py.typed`,
 outcome narrowing, and rejection of a bare-string operation key; this is not
 coverage of every type checker or Python version. The checker version is logged.
-A separate `macos-latest` job runs only operations and
-crash-recovery tests on Python 3.12, without the optional integration extra,
+A separate `macos-latest` job runs operations, crash-recovery, and synchronized
+snapshot-interruption tests on Python 3.12, without the optional integration extra,
 under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
 need evidence, not broad skips or `continue-on-error`.

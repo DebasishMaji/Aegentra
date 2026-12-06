@@ -145,4 +145,6 @@ jobs:
       - name: Verify the storage-job interpreter
         run: uv run --locked python -c "import sys; assert sys.version_info[:2] == (3, 12)"
       - name: Exercise local storage and crash boundaries
-        run: uv run --locked pytest -q tests/test_operations.py tests/test_crash_recovery.py
+        run: |
+          uv run --locked pytest -q tests/test_operations.py tests/test_crash_recovery.py \
+            tests/test_snapshot_interrupt.py
