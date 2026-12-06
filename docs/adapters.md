@@ -5,6 +5,10 @@ alone do not establish that a provider receipt is authoritative. Record your
 endpoint, API version, request-correlation scheme, and finality assumptions
 before binding the adapter to consequential actions.
 
+The [failure-oriented sandbox scaffold](adapter-conformance.md) exercises a
+supplied adapter factory against independent provider effects and includes
+deliberately incorrect observers. Passing it is not provider certification.
+
 ## Allowed effects and evidence
 
 | Method or observation | Required meaning |
