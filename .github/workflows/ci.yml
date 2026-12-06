@@ -86,6 +86,37 @@ jobs:
           "$RUNNER_TEMP/aegentra-wheel/bin/aegentra" replay-test \
             "$RUNNER_TEMP/aegentra-counterexample.json" --target aegentra \
             > "$RUNNER_TEMP/aegentra-guarded.json"
+      - name: Check downstream core-wheel types (Python 3.11)
+        if: matrix.python == '3.11'
+        run: |
+          unset MYPYPATH PYTHONPATH
+          consumer="$RUNNER_TEMP/aegentra-typing"
+          mkdir "$consumer"
+          cp tests/typing_consumer/*.py "$consumer/"
+          cd "$consumer"
+          "$RUNNER_TEMP/aegentra-wheel/bin/python" - <<'PY'
+          import importlib.util
+          import sys
+          from pathlib import Path
+          import aegentra
+          package = Path(aegentra.__file__).resolve()
+          assert package.is_relative_to(Path(sys.prefix).resolve())
+          assert package.with_name("py.typed").is_file()
+          assert importlib.util.find_spec("langgraph") is None
+          assert sys.version_info[:2] == (3, 11)
+          PY
+          "$GITHUB_WORKSPACE/.venv/bin/mypy" --version
+          check_types() {
+            "$GITHUB_WORKSPACE/.venv/bin/mypy" --config-file=/dev/null --strict \
+              --no-incremental --python-version=3.11 --show-error-codes \
+              --python-executable="$RUNNER_TEMP/aegentra-wheel/bin/python" "$@"
+          }
+          check_types valid.py
+          invalid_status=0
+          check_types invalid.py > invalid.log 2>&1 || invalid_status=$?
+          cat invalid.log
+          test "$invalid_status" -eq 1
+          grep -E 'invalid\.py:[0-9]+: error:.*\[arg-type\]' invalid.log
       - name: Exercise the optional integration from the installed wheel
         run: |
           uv export --locked --extra langgraph --no-dev --no-emit-project --no-hashes \

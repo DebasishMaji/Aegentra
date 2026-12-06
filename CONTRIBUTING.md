@@ -89,7 +89,12 @@ installed wheel as well as the editable checkout when changing packaging or CLI
 entry points.
 
 CI runs the complete checks and wheel exercises on Linux with Python
-3.11/3.12/3.13. A separate `macos-latest` job runs only operations and
+3.11/3.12/3.13. The Python 3.11 job also uses the lockfile's mypy version to
+check valid and deliberately invalid downstream consumers against the installed
+core wheel, outside the checkout and without LangGraph. It verifies `py.typed`,
+outcome narrowing, and rejection of a bare-string operation key; this is not
+coverage of every type checker or Python version. The checker version is logged.
+A separate `macos-latest` job runs only operations and
 crash-recovery tests on Python 3.12, without the optional integration extra,
 under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
