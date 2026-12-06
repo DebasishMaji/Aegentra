@@ -1,0 +1,6 @@
+{
+  "format_version": 1,
+  "harness": "refund-adversary/1",
+  "scenario": "lost_acknowledgment",
+  "actions": ["replan"]
+}
