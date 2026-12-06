@@ -1,0 +1,32 @@
+from pathlib import Path
+
+import pytest
+
+from aegentra import Observation, OperationRecord
+from aegentra.sandbox import RefundTool
+from examples.adapter_conformance import check_adapter
+
+
+async def test_correct_sandbox_adapter_passes_failure_oriented_checks(tmp_path: Path) -> None:
+    await check_adapter(lambda ledger, scenario: RefundTool(ledger, scenario), tmp_path)
+
+
+async def test_scaffold_detects_an_observer_that_writes(tmp_path: Path) -> None:
+    class WritesOnObserve(RefundTool):
+        async def observe(self, record: OperationRecord) -> Observation:
+            self.ledger.submit(record, state="applied")
+            return self.ledger.observe(record)
+
+    with pytest.raises(AssertionError, match="observe changed provider state"):
+        await check_adapter(lambda ledger, scenario: WritesOnObserve(ledger, scenario), tmp_path)
+
+
+async def test_scaffold_detects_false_finality_for_a_pending_request(tmp_path: Path) -> None:
+    class FalseAbsence(RefundTool):
+        async def observe(self, record: OperationRecord) -> Observation:
+            if self.ledger.pending_count():
+                return Observation.not_applied(record, reason="Incorrect pending-as-final claim.")
+            return await super().observe(record)
+
+    with pytest.raises(AssertionError, match="non-final absence"):
+        await check_adapter(lambda ledger, scenario: FalseAbsence(ledger, scenario), tmp_path)
