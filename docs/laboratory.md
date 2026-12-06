@@ -14,6 +14,10 @@ This is a set of executable counterexamples, not a model benchmark, latency test
 or statistical reliability estimate. Repeated runs produce the same report.
 Provider receipt IDs are real sandbox artifacts but are excluded from this report.
 
+For opt-in local measurements of unresolved-scope lookup rather than failure
+outcomes, see the separate [lookup benchmark](lookup-benchmark.md). It does not
+change this laboratory's contract or supply performance guarantees.
+
 ## Policies and matched inputs
 
 | Policy | Decision after an ambiguous write |
