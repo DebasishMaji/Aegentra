@@ -1,12 +1,14 @@
+import runpy
 from pathlib import Path
 
 import pytest
 
 from aegentra import Knowledge
 from aegentra.adversary import Invariant, Target, Violation, load_case, run_trial
-from examples.replay_corpus import replay
 
 CORPUS = Path(__file__).parent / "fixtures" / "adversary"
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "replay_corpus.py"
+replay = runpy.run_path(str(EXAMPLE))["replay"]
 
 
 @pytest.mark.parametrize(
