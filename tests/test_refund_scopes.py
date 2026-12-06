@@ -1,8 +1,11 @@
+import runpy
 from pathlib import Path
 
 from aegentra import Inspection, Knowledge, OperationKey
 from aegentra.sandbox import RefundLedger
-from examples.refund_scopes import demonstrate
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "refund_scopes.py"
+demonstrate = runpy.run_path(str(EXAMPLE))["demonstrate"]
 
 
 async def test_scope_choices_block_alternate_routes_but_not_independent_effects(
