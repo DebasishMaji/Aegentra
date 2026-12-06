@@ -1,6 +1,9 @@
+import runpy
 from pathlib import Path
 
-from examples.benchmark_scope_lookup import measure, summarize
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "benchmark_scope_lookup.py"
+benchmark = runpy.run_path(str(EXAMPLE))
+measure, summarize = benchmark["measure"], benchmark["summarize"]
 
 
 async def test_benchmark_checks_scoped_results_without_lookup_side_effects(tmp_path: Path) -> None:
