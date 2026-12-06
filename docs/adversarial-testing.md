@@ -24,6 +24,33 @@ input, not silently added to the matched comparison.
 Omit `--case-out` to leave no replay artifact. Temporary trial databases are
 removed in either mode.
 
+## Inspect the curated replay corpus
+
+Four hand-auditable artifacts live in `tests/fixtures/adversary/`. They use the
+existing `refund-adversary/1` format, not a new provider model or search contract.
+
+| Artifact | Unsafe target | Aegentra on identical actions |
+|---|---|---|
+| `lost-ack-replan.json` | Two effects; duplicate and false terminal claim at step 1. | One effect, one blocked proposal; still unknown, not completed. |
+| `delayed-commit.json` | A false terminal claim at step 1 and a late duplicate at horizon step 3. | The observation still sees pending; one effect at the horizon, still unknown and not completed. |
+| `restart.json` | Memory-only restart permits a duplicate and false terminal claim at step 2. | The journal retains settlement; no new write. |
+| `control.json` | Settled workflow skips replanning; one effect, no violation. | The same nonviolating completion. |
+
+Replay one artifact against both targets from fresh disposable state:
+
+```sh
+uv run python examples/replay_corpus.py tests/fixtures/adversary/lost-ack-replan.json
+uv run pytest tests/test_replay_corpus.py
+```
+
+The runner emits deterministic JSON reports without receipt IDs or wall-clock
+values. Provider counts, pending requests, and exact invariant witnesses are
+checked independently of client claims. Every case retains its final horizon;
+the delayed unsafe request cannot disappear outside evaluation. No recovery
+actions are silently appended to the matched input. An extended recovery trace
+is a separate experiment, as in the demo above. This small corpus is suitable
+for routine CI, but is not exhaustive search or a safety guarantee.
+
 ## Search and replay from the CLI
 
 ```sh
