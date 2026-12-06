@@ -14,8 +14,10 @@ The runner checks invalid intent before reservation; commit with lost
 acknowledgment; alternate proposals blocked by the unresolved scope; reopen
 against the same live journal; original adapter contract binding; delayed
 visibility; and final receipt agreement with the independent provider ledger.
-It compares actual effects and pending counts before and after observation:
-an observer must not mutate provider state.
+It compares complete committed provider request rows before and after each
+observation, including rejected requests that do not change refund or pending
+counts: an observer must not mutate provider state. The comparison uses a
+separate read-only SQLite connection to the sandbox ledger.
 
 Scripted wrappers interrupt before submission, after submission, and by caller
 cancellation after a synchronized commit. Errors/cancellation must propagate;
@@ -24,10 +26,12 @@ An empty lookup after the pre-submit interruption remains unknown, even though
 the scenario driver knows it sent nothing. Cancellation waits are bounded and
 cancelled tasks are awaited before closing the runtime.
 
-Focused negative controls supply an observer that writes and one that falsely
-labels a pending request finally absent. The scaffold must fail those named
-checks. The provider intentionally does not deduplicate repeated writes, so a
-broken adapter cannot hide duplicate effects behind provider-side idempotency.
+Focused negative controls supply observers that write applied or rejected
+requests and one that falsely labels a pending request finally absent. Rejected
+writes are checked at every observation boundary, including before and after
+delayed completion and in each interruption trace. The scaffold must fail those
+named checks. The provider intentionally does not deduplicate repeated writes,
+so a broken adapter cannot hide duplicate effects behind provider-side idempotency.
 
 Passing covers only these scripted traces and this fake provider's authoritative
 receipt/visibility assumptions. It does not authenticate a real source, prove

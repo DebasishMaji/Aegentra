@@ -1,8 +1,9 @@
 """A bounded, sandbox-only adapter test scaffold; not provider certification."""
 
 import asyncio
+import sqlite3
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import closing, suppress
 from dataclasses import dataclass, replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -23,6 +24,14 @@ from aegentra.sandbox import RefundLedger, RefundTool, Scenario
 from aegentra.tool import Tool
 
 AdapterFactory = Callable[[RefundLedger, Scenario], Tool]
+
+
+def _provider_state(ledger: RefundLedger) -> tuple[tuple[object, ...], ...]:
+    with closing(sqlite3.connect(f"{ledger.path.as_uri()}?mode=ro", uri=True)) as database:
+        return tuple(
+            tuple(row)
+            for row in database.execute("SELECT * FROM refund_requests ORDER BY provider_id")
+        )
 
 
 @dataclass
@@ -78,7 +87,7 @@ async def check_adapter(factory: AdapterFactory, directory: Path) -> None:
             else:
                 raise AssertionError("validation: invalid intent was accepted")
             assert runtime.find_unresolved(operation.scope) is None, "validation reserved intent"
-            assert ledger.refunds() == () and ledger.pending_count() == 0
+            assert _provider_state(ledger) == (), "validation changed provider state"
             assert isinstance(await runtime.perform(operation, tool=tool), Unresolved)
             record = runtime.inspect(operation.key)
             assert record.approval_ref == operation.approval_ref
@@ -99,19 +108,17 @@ async def check_adapter(factory: AdapterFactory, directory: Path) -> None:
             else:
                 raise AssertionError("recovery accepted a different adapter contract")
             before = (ledger.refunds(), ledger.pending_count())
+            provider_before = _provider_state(ledger)
             result = await restarted.reconcile(operation.key, tool=tool)
-            assert (ledger.refunds(), ledger.pending_count()) == before, (
-                "observe changed provider state"
-            )
+            assert _provider_state(ledger) == provider_before, "observe changed provider state"
             if scenario is Scenario.DELAYED_COMMIT:
                 assert isinstance(result, Unresolved), "non-final absence was claimed final"
                 assert before == ((), 1)
                 ledger.commit_pending(operation.key)
                 before = (ledger.refunds(), ledger.pending_count())
+                provider_before = _provider_state(ledger)
                 result = await restarted.reconcile(operation.key, tool=tool)
-                assert (ledger.refunds(), ledger.pending_count()) == before, (
-                    "observe changed provider state"
-                )
+                assert _provider_state(ledger) == provider_before, "observe changed provider state"
             assert isinstance(result, ConfirmedApplied), "matching final evidence not confirmed"
         (effect,) = ledger.refunds()
         assert (effect.key, effect.resource, effect.amount_minor, effect.currency) == (
@@ -156,10 +163,9 @@ async def check_adapter(factory: AdapterFactory, directory: Path) -> None:
                 BlockedByUnresolvedEffect,
             )
             before = (ledger.refunds(), ledger.pending_count())
+            provider_before = _provider_state(ledger)
             result = await runtime.reconcile(operation.key, tool=tool)
-            assert (ledger.refunds(), ledger.pending_count()) == before, (
-                "observe changed provider state"
-            )
+            assert _provider_state(ledger) == provider_before, "observe changed provider state"
             if mode == "exception-before":
                 assert isinstance(result, Unresolved), "absent lookup was claimed final"
                 assert before == ((), 0)

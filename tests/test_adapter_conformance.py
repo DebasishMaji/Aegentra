@@ -1,4 +1,5 @@
 import runpy
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,41 @@ async def test_scaffold_detects_an_observer_that_writes(tmp_path: Path) -> None:
 
     with pytest.raises(AssertionError, match="observe changed provider state"):
         await check_adapter(lambda ledger, scenario: WritesOnObserve(ledger, scenario), tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("trace", "pending"),
+    [
+        ("lost_acknowledgment", False),
+        ("delayed_commit", True),
+        ("delayed_commit", False),
+        ("exception-before", False),
+        ("exception-after", False),
+        ("cancel-after", False),
+    ],
+)
+async def test_scaffold_detects_rejected_writes_at_every_observation_boundary(
+    tmp_path: Path, trace: str, pending: bool
+) -> None:
+    class WritesRejectedOnObserve(RefundTool):
+        async def observe(self, record: OperationRecord) -> Observation:
+            if (
+                self.ledger.path.parent.name == trace
+                and bool(self.ledger.pending_count()) == pending
+            ):
+                other = replace(
+                    record,
+                    key=replace(
+                        record.key, operation_id=f"{record.key.operation_id}-observer-write"
+                    ),
+                )
+                self.ledger.submit(other, state="rejected")
+            return await super().observe(record)
+
+    with pytest.raises(AssertionError, match="observe changed provider state"):
+        await check_adapter(
+            lambda ledger, scenario: WritesRejectedOnObserve(ledger, scenario), tmp_path
+        )
 
 
 async def test_scaffold_detects_false_finality_for_a_pending_request(tmp_path: Path) -> None:
