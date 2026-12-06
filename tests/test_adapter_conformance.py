@@ -1,10 +1,13 @@
+import runpy
 from pathlib import Path
 
 import pytest
 
 from aegentra import Observation, OperationRecord
 from aegentra.sandbox import RefundTool
-from examples.adapter_conformance import check_adapter
+
+EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "adapter_conformance.py"
+check_adapter = runpy.run_path(str(EXAMPLE))["check_adapter"]
 
 
 async def test_correct_sandbox_adapter_passes_failure_oriented_checks(tmp_path: Path) -> None:
