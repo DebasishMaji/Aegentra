@@ -19,6 +19,10 @@ whether a later, independently authorized action is legitimate.
 This is not global semantic deduplication. An application that invents another
 resource or effect name can bypass its own conflict mapping.
 
+See the [business-scope cookbook](business-scopes.md) for alternate routes,
+independently approved partial refunds, distinct orders, and tenant/account
+boundaries, with an offline provider-count walkthrough.
+
 ## The write boundary
 
 ```text
