@@ -195,3 +195,8 @@ reported as clean trials.
 `no_failure_found` means only that this bounded search found no counterexample.
 The frontier is heuristic and can discard uninteresting paths. Neither a budget
 limit nor an exhausted behavioral frontier proves the runtime safe.
+
+The opt-in [finite search comparison](search-comparison.md) enumerates a declared
+short-schedule space and reports witness groups missed under the heuristic's
+budget. It keeps truncated enumeration, shortest-within-space witnesses, and
+single-deletion minimality distinct.
