@@ -66,6 +66,10 @@ remains valuable; this boundary is not a replacement for it.
 A settled scope is not a permanent deduplication key: a new, independently
 authorized operation can write again.
 
+For a non-payment domain, the [offline shipping-label walkthrough](docs/shipping-label-recovery.md)
+demonstrates lost acknowledgments, delayed creation, restart, and an independently
+approved shipment against a fake provider that does not deduplicate submissions.
+
 ## Watch the failure happen
 
 With [uv](https://docs.astral.sh/uv/) installed:
