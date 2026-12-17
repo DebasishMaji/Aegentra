@@ -100,6 +100,32 @@ under a 10-minute job timeout. That is targeted hosted-runner coverage, not a
 claim about every macOS/Python or filesystem combination. Platform failures
 need evidence, not broad skips or `continue-on-error`.
 
+### Assessing Python 3.14
+
+The CI workflow's **Run workflow** option selects one Ubuntu Python 3.14 job
+instead of the regular matrix. It reuses the source, compiled-graph and
+installed-wheel exercises; the 3.11-only downstream typing check and macOS
+storage job do not run on dispatch. This costs one runner job per manual run
+and adds none to pushes or pull requests. A manual lane is not continuous
+3.14 coverage.
+
+At source revision `4b1aed6`, a local assessment on arm64 macOS 27.0.1 used
+standard CPython 3.14.3, SQLite 3.50.4, and the repository lockfile. To repeat
+the source checks in a fresh checkout:
+
+```sh
+uv sync --locked --python 3.14
+uv run --locked --python 3.14 pytest -q --ignore=tests/test_langgraph.py
+uv sync --locked --python 3.14 --extra langgraph
+uv run --locked --python 3.14 --extra langgraph pytest -q tests/test_langgraph.py
+```
+
+The core-only run passed 355 tests; the optional module passed 27 with
+LangGraph 1.2.18, langchain-core 1.7.0 and Pydantic 2.14.1. The compiled
+refund graph blocked the alternate operation and confirmed one provider
+refund after restart. These results concern this resolution and platform,
+not free-threaded Python, Windows, or every SQLite build.
+
 Optional integrations must not enter the core import path. Exercise their tools
 inside a compiled graph, including invalid arguments, cancellation, and provider
 exceptions. A framework-level successful tool response is not a confirmed
